@@ -21,6 +21,8 @@ from .const import (
     CONF_NORTH,
     CONF_SPOT,
     CONF_SPOT_EXCL_VAT,
+    CONF_SUPPLIER_COST,
+    CONF_SUPPLIER_KWH,
     CONF_EFFECT_PRICE,
     CONF_EFFECT_SIM,
     CONF_ENERGY_TAX,
@@ -78,6 +80,16 @@ def _source_schema(defaults: dict[str, Any], with_name: bool) -> vol.Schema:
     fields[vol.Required(CONF_SPOT_EXCL_VAT, default=defaults.get(CONF_SPOT_EXCL_VAT, False))] = (
         selector.BooleanSelector()
     )
+    fields[
+        vol.Optional(
+            CONF_SUPPLIER_COST, description={"suggested_value": defaults.get(CONF_SUPPLIER_COST)}
+        )
+    ] = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="monetary"))
+    fields[
+        vol.Optional(
+            CONF_SUPPLIER_KWH, description={"suggested_value": defaults.get(CONF_SUPPLIER_KWH)}
+        )
+    ] = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor", device_class="energy"))
     return vol.Schema(fields)
 
 
@@ -95,6 +107,10 @@ def validate_sources(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[st
             if entry and entry.platform == "tibber" and "accumulated_consumption" not in entity_id:
                 errors[CONF_SOURCES] = "tibber_delayed"
                 break
+
+    if bool(user_input.get(CONF_SUPPLIER_COST)) != bool(user_input.get(CONF_SUPPLIER_KWH)):
+        missing = CONF_SUPPLIER_KWH if user_input.get(CONF_SUPPLIER_COST) else CONF_SUPPLIER_COST
+        errors[missing] = "supplier_pair"
 
     spot = user_input.get(CONF_SPOT)
     if spot:
@@ -151,7 +167,9 @@ class EllevioConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             errors = validate_sources(self.hass, user_input)
             if not errors:
-                self._data = {CONF_SPOT: None, **user_input}
+                self._data = {
+                    CONF_SPOT: None, CONF_SUPPLIER_COST: None, CONF_SUPPLIER_KWH: None, **user_input
+                }
                 return await self.async_step_prices()
         return self.async_show_form(
             step_id="user", data_schema=_source_schema(user_input or {}, True), errors=errors
@@ -183,7 +201,9 @@ class EllevioOptionsFlow(OptionsFlow):
         if user_input is not None:
             errors = validate_sources(self.hass, user_input)
             if not errors:
-                self._data = {CONF_SPOT: None, **user_input}
+                self._data = {
+                    CONF_SPOT: None, CONF_SUPPLIER_COST: None, CONF_SUPPLIER_KWH: None, **user_input
+                }
                 # Byts säkring föreslås den nya fasta avgiften
                 if str(user_input[CONF_FUSE]) != str(current.get(CONF_FUSE)):
                     current.pop(CONF_FIXED_FEE, None)

@@ -86,6 +86,28 @@ Med spotpris får du tre extra sensorer:
 Elområdet påverkar **inte** Ellevios nätpris (samma prislista i hela nätet).
 Elhandlarens påslag och månadsavgift ingår inte i spotkostnaden.
 
+## Elhandelskostnad från Tibber (eller annan elhandlare)
+
+Spotpriset ger bara spotkostnaden och kräver prishistorik för hela månaden. Har du Tibber kan du i
+stället ange två sensorer i inställningarna:
+
+| Fält | Tibber-sensor |
+|---|---|
+| Elhandlarens månadskostnad | `sensor.<hem>_monthly_cost` |
+| Elhandlarens månadsförbrukning | `sensor.<hem>_monthly_net_consumption` |
+
+Tibbers värden uppdateras i efterhand (fungerar utan Pulse). Integrationen räknar:
+
+```
+elhandelskostnad = Tibbers månadskostnad
+                 + (SlimmeLezers kWh − Tibbers kWh) × Tibbers snittpris denna månad
+```
+
+Den exakta delen kommer från Tibber (inkl. påslag och moms) och bara de senaste timmarna uppskattas.
+Sensorn **Elhandelskostnad denna månad** visar uppdelningen i attributen, och
+**Total elkostnad denna månad** använder den i stället för spotkostnaden. Vid månadsskiftet, innan
+Tibber hunnit uppdatera, värderas förbrukningen med spotpriset (om en spotsensor är vald).
+
 ## Energiskatt i norra Sverige
 
 Bor du i en kommun med reducerad energiskatt kan du kryssa i

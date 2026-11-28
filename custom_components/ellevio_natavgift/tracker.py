@@ -29,7 +29,9 @@ from .calc import (
     hour_start,
     hourly_time_weighted,
     meter_delta,
+    month_key,
     nordpool_custom_vat,
+    supplier_month_cost,
     to_kwh,
 )
 from .calc import DEFAULT_ENERGY_TAX_ORE, DEFAULT_EFFECT_PRICE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
@@ -39,6 +41,8 @@ from .const import (
     CONF_NORTH,
     CONF_SPOT,
     CONF_SPOT_EXCL_VAT,
+    CONF_SUPPLIER_COST,
+    CONF_SUPPLIER_KWH,
     CONF_ENERGY_TAX,
     CONF_FIXED_FEE,
     CONF_FUSE,
@@ -97,6 +101,8 @@ class NetFeeTracker:
         self.area: str = str(cfg.get(CONF_AREA, "SE3"))
         self.spot_entity: str | None = cfg.get(CONF_SPOT) or None
         self.spot_auto: bool = False
+        self.supplier_cost_entity: str | None = cfg.get(CONF_SUPPLIER_COST) or None
+        self.supplier_kwh_entity: str | None = cfg.get(CONF_SUPPLIER_KWH) or None
         self.source_stale: bool = False
         self.source_last_report: datetime | None = None
         self.calc = NetFeeCalculator(tariff_from_entry(entry), dt_util.now())
@@ -147,11 +153,10 @@ class NetFeeTracker:
         self._unsubs.append(
             async_track_state_change_event(self.hass, self.sources, self._on_state_change)
         )
-        if self.spot_entity:
+        watched = [e for e in (self.spot_entity, self.supplier_cost_entity, self.supplier_kwh_entity) if e]
+        if watched:
             self._unsubs.append(
-                async_track_state_change_event(
-                    self.hass, [self.spot_entity], self._on_spot_change
-                )
+                async_track_state_change_event(self.hass, watched, self._on_spot_change)
             )
         self._unsubs.append(
             async_track_time_change(self.hass, self._on_hour, minute=0, second=1)
@@ -290,6 +295,40 @@ class NetFeeTracker:
             points.append((dt_util.as_local(st.last_changed), val))
         result = hourly_time_weighted(points, start, end)
         _LOGGER.debug("Spotpris för %d timmar från tillståndshistorik", len(result))
+        return result
+
+    # ---------- elhandlarens månadskostnad (t.ex. Tibber) ----------
+    @property
+    def has_supplier(self) -> bool:
+        return bool(self.supplier_cost_entity and self.supplier_kwh_entity)
+
+    def _supplier_value(self, entity_id: str | None) -> tuple[float | None, datetime | None]:
+        if not entity_id:
+            return None, None
+        st = self.hass.states.get(entity_id)
+        if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
+            return None, None
+        try:
+            return float(st.state), st.last_changed
+        except ValueError:
+            return None, None
+
+    def supplier_cost(self) -> dict | None:
+        if not self.has_supplier:
+            return None
+        cost, cost_ts = self._supplier_value(self.supplier_cost_entity)
+        kwh, kwh_ts = self._supplier_value(self.supplier_kwh_entity)
+        if cost is None or kwh is None:
+            return None
+        # Vid månadsskiftet kan sensorerna fortfarande visa förra månaden
+        current = self.calc.month.month
+        stamps = [ts for ts in (cost_ts, kwh_ts) if ts is not None]
+        if stamps and month_key(dt_util.as_local(max(stamps))) != current:
+            cost, kwh = 0.0, 0.0
+        fallback = self.calc.tariff.spot_incl_vat(self.spot_price())
+        result = supplier_month_cost(cost, kwh, self.calc.month.energy_kwh, fallback)
+        if result is not None:
+            result["updated"] = max(stamps).isoformat() if stamps else None
         return result
 
     # ---------- inaktuell källa ----------

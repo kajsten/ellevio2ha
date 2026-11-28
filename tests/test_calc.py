@@ -102,3 +102,15 @@ def test_nordpool_vat_and_units():
     assert nordpool_custom_vat("sensor.nordpool_kwh_se3_sek_3_10_0") == 0.0
     assert nordpool_custom_vat("sensor.nord_pool_se3_current_price") is None
     assert is_price_unit("SEK/kWh") and is_price_unit("öre/kWh") and not is_price_unit("kWh")
+
+
+def test_supplier_month_cost_bovallstrand():
+    from custom_components.ellevio_natavgift.calc import supplier_month_cost
+    # Tibber: 684,59 kr för 282,39 kWh, SlimmeLezer: 301,357 kWh
+    r = supplier_month_cost(684.59, 282.39, 301.357)
+    avg = 684.59 / 282.39
+    assert round(r["uncovered_kwh"], 3) == 18.967
+    assert round(r["total"], 2) == round(684.59 + 18.967 * avg, 2)
+    # Månadens början: Tibber har inget än -> spotpris som reserv
+    r0 = supplier_month_cost(0.0, 0.0, 5.0, fallback_price=2.0)
+    assert r0["total"] == 10.0

@@ -9,13 +9,17 @@
           "fuse": "Main fuse",
           "price_area": "Price area",
           "spot_price_entity": "Spot price sensor (optional)",
-          "spot_excl_vat": "Spot price is excl. VAT"
+          "spot_excl_vat": "Spot price is excl. VAT",
+          "supplier_cost_entity": "Supplier monthly cost (optional)",
+          "supplier_kwh_entity": "Supplier monthly consumption (optional)"
         },
         "data_description": {
           "energy_sources": "E.g. SlimmeLezer 'Energy Consumed' or Tibber Pulse 'Accumulated consumption'. Multiple sensors are summed.",
           "price_area": "Used to auto-detect the Nord Pool sensor and shown in attributes. Does not affect Ellevio's grid price.",
           "spot_price_entity": "E.g. Tibber electricity price (incl. VAT) or Nord Pool (excl. VAT). If empty, the Nord Pool sensor for the area is auto-detected.",
-          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber."
+          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber.",
+          "supplier_cost_entity": "E.g. Tibber 'Monthly cost'. Gives the exact energy cost incl. markup; the not yet reported part is estimated.",
+          "supplier_kwh_entity": "The kWh the monthly cost covers, e.g. Tibber 'Monthly net consumption'."
         }
       },
       "prices": {
@@ -39,7 +43,8 @@
       "no_sources": "Select at least one energy sensor.",
       "tibber_delayed": "Tibber's monthly/daily sensors update with a delay. Choose SlimmeLezer or Tibber Pulse 'Accumulated consumption'.",
       "spot_unit": "The spot price sensor must have a unit of SEK/kWh, öre/kWh or SEK/MWh.",
-      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT)."
+      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT).",
+      "supplier_pair": "Select both the supplier cost and consumption sensor."
     }
   },
   "options": {
@@ -51,13 +56,17 @@
           "fuse": "Main fuse",
           "price_area": "Price area",
           "spot_price_entity": "Spot price sensor (optional)",
-          "spot_excl_vat": "Spot price is excl. VAT"
+          "spot_excl_vat": "Spot price is excl. VAT",
+          "supplier_cost_entity": "Supplier monthly cost (optional)",
+          "supplier_kwh_entity": "Supplier monthly consumption (optional)"
         },
         "data_description": {
           "energy_sources": "E.g. SlimmeLezer 'Energy Consumed' or Tibber Pulse 'Accumulated consumption'. Multiple sensors are summed.",
           "price_area": "Used to auto-detect the Nord Pool sensor and shown in attributes. Does not affect Ellevio's grid price.",
           "spot_price_entity": "E.g. Tibber electricity price (incl. VAT) or Nord Pool (excl. VAT). If empty, the Nord Pool sensor for the area is auto-detected.",
-          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber."
+          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber.",
+          "supplier_cost_entity": "E.g. Tibber 'Monthly cost'. Gives the exact energy cost incl. markup; the not yet reported part is estimated.",
+          "supplier_kwh_entity": "The kWh the monthly cost covers, e.g. Tibber 'Monthly net consumption'."
         }
       },
       "prices": {
@@ -81,7 +90,8 @@
       "no_sources": "Select at least one energy sensor.",
       "tibber_delayed": "Tibber's monthly/daily sensors update with a delay. Choose SlimmeLezer or Tibber Pulse 'Accumulated consumption'.",
       "spot_unit": "The spot price sensor must have a unit of SEK/kWh, öre/kWh or SEK/MWh.",
-      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT)."
+      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT).",
+      "supplier_pair": "Select both the supplier cost and consumption sensor."
     }
   },
   "selector": {
@@ -135,6 +145,9 @@
       },
       "total_cost_month": {
         "name": "Total electricity cost this month"
+      },
+      "supplier_cost_month": {
+        "name": "Energy supplier cost this month"
       }
     }
   },

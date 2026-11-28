@@ -342,3 +342,31 @@ def hourly_time_weighted(
             secs[h] = secs.get(h, 0.0) + dur
             cur = nxt
     return {h: sums[h] / secs[h] for h in sums if secs[h] > 0}
+
+
+def supplier_month_cost(
+    supplier_cost: float | None,
+    supplier_kwh: float | None,
+    own_kwh: float,
+    fallback_price: float | None = None,
+) -> dict | None:
+    """Elhandelskostnad från elhandlarens (fördröjda) månadssensorer, framskriven till nu.
+
+    Elhandlarens kostnad gäller för supplier_kwh. Det som förbrukats efter det
+    (own_kwh - supplier_kwh) värderas med elhandlarens snittpris hittills i månaden.
+    """
+    if supplier_cost is None or supplier_kwh is None:
+        return None
+    covered = max(supplier_kwh, 0.0)
+    uncovered = max(own_kwh - covered, 0.0)
+    avg = supplier_cost / covered if covered > 0 else None
+    price = avg if avg is not None else fallback_price  # t.ex. månadens första dygn
+    estimate = uncovered * price if price is not None else 0.0
+    return {
+        "total": supplier_cost + estimate,
+        "supplier_cost": supplier_cost,
+        "covered_kwh": covered,
+        "uncovered_kwh": uncovered,
+        "avg_price": avg,
+        "estimate": estimate,
+    }

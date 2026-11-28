@@ -30,6 +30,8 @@ class EllevioSensorDescription(SensorEntityDescription):
     attrs_fn: Callable[[NetFeeTracker], dict[str, Any]] | None = None
     effect_sim: bool = False
     needs_spot: bool = False
+    needs_supplier: bool = False
+    needs_spot_or_supplier: bool = False
 
 
 def _cost_attrs(t: NetFeeTracker) -> dict[str, Any]:
@@ -59,6 +61,34 @@ def _spot_attrs(t: NetFeeTracker) -> dict[str, Any]:
             None if spot is None else round(t.calc.tariff.spot_incl_vat(spot), 4)
         ),
         "nätpris_kr_kwh": round(t.calc.tariff.variable_price_kr, 4),
+    }
+
+
+def _energy_cost(t: NetFeeTracker) -> tuple[float, str] | None:
+    """Elhandelskostnad: elhandlarens månadskostnad om den finns, annars spotkostnad."""
+    if (c := t.supplier_cost()) is not None:
+        return c["total"], t.supplier_cost_entity or "elhandlare"
+    if t.spot_entity:
+        return t.calc.spot_cost(), "spotpris"
+    return None
+
+
+def _supplier_attrs(t: NetFeeTracker) -> dict[str, Any]:
+    c = t.supplier_cost()
+    base = {
+        "kostnadssensor": t.supplier_cost_entity,
+        "kwh_sensor": t.supplier_kwh_entity,
+    }
+    if c is None:
+        return base
+    return {
+        **base,
+        "elhandlarens_kostnad_kr": round(c["supplier_cost"], 2),
+        "täckt_kwh": round(c["covered_kwh"], 3),
+        "ej_fakturerad_kwh": round(c["uncovered_kwh"], 3),
+        "snittpris_kr_kwh": None if c["avg_price"] is None else round(c["avg_price"], 4),
+        "uppskattad_del_kr": round(c["estimate"], 2),
+        "elhandlare_uppdaterad": c["updated"],
     }
 
 
@@ -149,19 +179,35 @@ SENSORS: tuple[EllevioSensorDescription, ...] = (
         needs_spot=True,
     ),
     EllevioSensorDescription(
+        key="supplier_cost_month",
+        translation_key="supplier_cost_month",
+        device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.TOTAL,
+        native_unit_of_measurement=CURRENCY,
+        suggested_display_precision=2,
+        value_fn=lambda t: (
+            None if (c := t.supplier_cost()) is None else round(c["total"], 2)
+        ),
+        attrs_fn=_supplier_attrs,
+        needs_supplier=True,
+    ),
+    EllevioSensorDescription(
         key="total_cost_month",
         translation_key="total_cost_month",
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
         native_unit_of_measurement=CURRENCY,
         suggested_display_precision=2,
-        value_fn=lambda t: round(t.calc.total_cost_with_spot(), 2),
+        value_fn=lambda t: (
+            None if (e := _energy_cost(t)) is None else round(t.calc.total_cost() + e[0], 2)
+        ),
         attrs_fn=lambda t: {
             "elnät_kr": round(t.calc.total_cost(), 2),
-            "spot_kr": round(t.calc.spot_cost(), 2),
+            "elhandel_kr": None if (e := _energy_cost(t)) is None else round(e[0], 2),
+            "elhandel_källa": None if (e := _energy_cost(t)) is None else e[1],
             "elområde": t.area,
         },
-        needs_spot=True,
+        needs_spot_or_supplier=True,
     ),
     EllevioSensorDescription(
         key="hour_power",
@@ -208,7 +254,10 @@ async def async_setup_entry(
     async_add_entities(
         EllevioSensor(tracker, entry, d)
         for d in SENSORS
-        if (sim or not d.effect_sim) and (tracker.spot_entity or not d.needs_spot)
+        if (sim or not d.effect_sim)
+        and (tracker.spot_entity or not d.needs_spot)
+        and (tracker.has_supplier or not d.needs_supplier)
+        and (tracker.spot_entity or tracker.has_supplier or not d.needs_spot_or_supplier)
     )
 
 
@@ -250,7 +299,7 @@ class EllevioSensor(SensorEntity):
 
     @property
     def last_reset(self):
-        if self.entity_description.key in ("cost_month", "spot_cost_month", "total_cost_month"):
+        if self.entity_description.key in ("cost_month", "spot_cost_month", "total_cost_month", "supplier_cost_month"):
             now = dt_util.now()
             return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         return None

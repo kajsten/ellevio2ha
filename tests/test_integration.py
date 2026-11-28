@@ -158,3 +158,47 @@ async def test_stale_source_issue(hass: HomeAssistant, freezer: FrozenDateTimeFa
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
     cons = next(s for s in hass.states.async_all("sensor") if "consumption_this_month" in s.entity_id)
     assert cons.attributes["källa_inaktuell"] is False
+
+
+async def test_supplier_cost_sensor(hass: HomeAssistant, freezer: FrozenDateTimeFactory, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    await hass.config.async_set_time_zone("Europe/Stockholm")
+    tz = dt_util.get_default_time_zone()
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 9, 0, tzinfo=tz)))
+    hass.states.async_set(SRC, "1000", ATTRS)
+    hass.states.async_set("sensor.kv3_monthly_cost", "684.59", {"unit_of_measurement": "SEK", "device_class": "monetary"})
+    hass.states.async_set("sensor.kv3_monthly_net_consumption", "282.39", ATTRS)
+    entry = MockConfigEntry(domain=DOMAIN, title="Bovall", data={
+        "energy_sources": [SRC], "fuse": "25", "supplier_cost_entity": "sensor.kv3_monthly_cost",
+        "supplier_kwh_entity": "sensor.kv3_monthly_net_consumption"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    # 300 kWh denna månad enligt SlimmeLezer
+    for v in ("1075", "1150", "1225", "1300"):
+        hass.states.async_set(SRC, v, ATTRS)
+        await hass.async_block_till_done()
+    freezer.tick(20); async_fire_time_changed(hass); await hass.async_block_till_done()
+    sup = next(s for s in hass.states.async_all("sensor") if "energy_supplier_cost" in s.entity_id)
+    avg = 684.59 / 282.39
+    assert float(sup.state) == round(684.59 + (300 - 282.39) * avg, 2)
+    tot = next(s for s in hass.states.async_all("sensor") if "total_electricity_cost" in s.entity_id)
+    grid = next(s for s in hass.states.async_all("sensor") if "grid_cost_this_month" in s.entity_id)
+    assert float(tot.state) == round(float(grid.state) + float(sup.state), 2)
+    assert tot.attributes["elhandel_källa"] == "sensor.kv3_monthly_cost"
+
+    # Månadsskifte: Tibber visar fortfarande november -> räknas som 0 i december
+    freezer.move_to(dt_util.as_utc(datetime(2026, 12, 1, 0, 30, tzinfo=tz)))
+    hass.states.async_set(SRC, "1301", ATTRS)
+    await hass.async_block_till_done()
+    freezer.tick(20); async_fire_time_changed(hass); await hass.async_block_till_done()
+    sup = hass.states.get(sup.entity_id)
+    assert float(sup.state) == 0.0  # ingen spotsensor som reserv -> 0
+    assert sup.attributes["ej_fakturerad_kwh"] == 1.0
+
+
+async def test_supplier_pair_required(hass: HomeAssistant, enable_custom_integrations):
+    hass.states.async_set(SRC, "1", ATTRS)
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "X", "energy_sources": [SRC], "fuse": "25", "price_area": "SE3", "spot_excl_vat": False, "supplier_cost_entity": "sensor.kv3_monthly_cost"})
+    assert r["errors"] == {"supplier_kwh_entity": "supplier_pair"}

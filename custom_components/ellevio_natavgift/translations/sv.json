@@ -9,13 +9,17 @@
           "fuse": "Huvudsäkring",
           "price_area": "Elområde",
           "spot_price_entity": "Spotprissensor (valfri)",
-          "spot_excl_vat": "Spotpriset är exkl. moms"
+          "spot_excl_vat": "Spotpriset är exkl. moms",
+          "supplier_cost_entity": "Elhandlarens månadskostnad (valfri)",
+          "supplier_kwh_entity": "Elhandlarens månadsförbrukning (valfri)"
         },
         "data_description": {
           "energy_sources": "Välj t.ex. SlimmeLezers ”Energy Consumed” eller Tibber Pulse ”Accumulated consumption”. Flera sensorer summeras (t.ex. tariff 1 + tariff 2).",
           "price_area": "Används för att hitta Nord Pool-sensorn automatiskt och visas i attributen. Påverkar inte Ellevios nätpris.",
           "spot_price_entity": "T.ex. Tibbers elpris (inkl. moms) eller Nord Pool (exkl. moms). Lämnas tom söks Nord Pool-sensorn för elområdet automatiskt.",
-          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber."
+          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber.",
+          "supplier_cost_entity": "T.ex. Tibbers ”Monthly cost”. Ger exakt elhandelskostnad inkl. påslag; det som inte hunnit faktureras uppskattas.",
+          "supplier_kwh_entity": "De kWh som månadskostnaden gäller, t.ex. Tibbers ”Monthly net consumption”."
         }
       },
       "prices": {
@@ -39,7 +43,8 @@
       "no_sources": "Välj minst en energisensor.",
       "tibber_delayed": "Tibbers månads- och dygnssensorer uppdateras i efterhand. Välj SlimmeLezer eller Tibber Pulse ”Accumulated consumption”.",
       "spot_unit": "Spotprissensorn måste ha enheten kr/kWh, öre/kWh eller kr/MWh.",
-      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms)."
+      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms).",
+      "supplier_pair": "Välj både kostnads- och förbrukningssensor från elhandlaren."
     }
   },
   "options": {
@@ -51,13 +56,17 @@
           "fuse": "Huvudsäkring",
           "price_area": "Elområde",
           "spot_price_entity": "Spotprissensor (valfri)",
-          "spot_excl_vat": "Spotpriset är exkl. moms"
+          "spot_excl_vat": "Spotpriset är exkl. moms",
+          "supplier_cost_entity": "Elhandlarens månadskostnad (valfri)",
+          "supplier_kwh_entity": "Elhandlarens månadsförbrukning (valfri)"
         },
         "data_description": {
           "energy_sources": "Välj t.ex. SlimmeLezers ”Energy Consumed” eller Tibber Pulse ”Accumulated consumption”. Flera sensorer summeras (t.ex. tariff 1 + tariff 2).",
           "price_area": "Används för att hitta Nord Pool-sensorn automatiskt och visas i attributen. Påverkar inte Ellevios nätpris.",
           "spot_price_entity": "T.ex. Tibbers elpris (inkl. moms) eller Nord Pool (exkl. moms). Lämnas tom söks Nord Pool-sensorn för elområdet automatiskt.",
-          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber."
+          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber.",
+          "supplier_cost_entity": "T.ex. Tibbers ”Monthly cost”. Ger exakt elhandelskostnad inkl. påslag; det som inte hunnit faktureras uppskattas.",
+          "supplier_kwh_entity": "De kWh som månadskostnaden gäller, t.ex. Tibbers ”Monthly net consumption”."
         }
       },
       "prices": {
@@ -81,7 +90,8 @@
       "no_sources": "Välj minst en energisensor.",
       "tibber_delayed": "Tibbers månads- och dygnssensorer uppdateras i efterhand. Välj SlimmeLezer eller Tibber Pulse ”Accumulated consumption”.",
       "spot_unit": "Spotprissensorn måste ha enheten kr/kWh, öre/kWh eller kr/MWh.",
-      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms)."
+      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms).",
+      "supplier_pair": "Välj både kostnads- och förbrukningssensor från elhandlaren."
     }
   },
   "selector": {
@@ -135,6 +145,9 @@
       },
       "total_cost_month": {
         "name": "Total elkostnad denna månad"
+      },
+      "supplier_cost_month": {
+        "name": "Elhandelskostnad denna månad"
       }
     }
   },
