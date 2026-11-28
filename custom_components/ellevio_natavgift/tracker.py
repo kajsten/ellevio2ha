@@ -19,10 +19,19 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_change,
 )
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .calc import NetFeeCalculator, Tariff, hour_start, meter_delta, to_kwh
+from .calc import (
+    NetFeeCalculator,
+    Tariff,
+    hour_start,
+    hourly_time_weighted,
+    meter_delta,
+    nordpool_custom_vat,
+    to_kwh,
+)
 from .calc import DEFAULT_ENERGY_TAX_ORE, DEFAULT_EFFECT_PRICE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
 from .const import (
     CONF_AREA,
@@ -43,6 +52,7 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 NOTIFY_INTERVAL = 15.0  # sekunder
+STALE_AFTER = timedelta(hours=2)  # källa utan rapport så länge räknas som inaktuell
 
 
 def tariff_from_entry(entry: ConfigEntry) -> Tariff:
@@ -59,15 +69,23 @@ def tariff_from_entry(entry: ConfigEntry) -> Tariff:
     )
 
 
-def find_nord_pool_entity(hass: HomeAssistant, area: str) -> str | None:
-    """Försök hitta Nord Pool-integrationens aktuella pris för elområdet."""
+def find_nord_pool_entity(hass: HomeAssistant, area: str) -> tuple[str, bool] | None:
+    """Hitta spotpris för elområdet. Returnerar (entity_id, pris_exkl_moms).
+
+    Letar först efter core-integrationen Nord Pool (exkl. moms), sedan HACS-integrationen
+    Nordpool där momsen framgår av entitets-id:t.
+    """
     area_l = area.lower()
-    candidates = [
-        s.entity_id
-        for s in hass.states.async_all("sensor")
-        if "nord_pool" in s.entity_id and area_l in s.entity_id and "current_price" in s.entity_id
-    ]
-    return sorted(candidates)[0] if candidates else None
+    ids = sorted(s.entity_id for s in hass.states.async_all("sensor"))
+    for eid in ids:
+        if "nord_pool" in eid and area_l in eid and "current_price" in eid:
+            return eid, True
+    for eid in ids:
+        if eid.startswith(f"sensor.nordpool_kwh_{area_l}_sek_"):
+            vat = nordpool_custom_vat(eid)
+            if vat is not None:
+                return eid, vat == 0
+    return None
 
 
 class NetFeeTracker:
@@ -79,10 +97,12 @@ class NetFeeTracker:
         self.area: str = str(cfg.get(CONF_AREA, "SE3"))
         self.spot_entity: str | None = cfg.get(CONF_SPOT) or None
         self.spot_auto: bool = False
-        if self.spot_entity is None and (found := find_nord_pool_entity(hass, self.area)):
-            self.spot_entity = found
-            self.spot_auto = True
+        self.source_stale: bool = False
+        self.source_last_report: datetime | None = None
         self.calc = NetFeeCalculator(tariff_from_entry(entry), dt_util.now())
+        if self.spot_entity is None and (found := find_nord_pool_entity(hass, self.area)):
+            self.spot_entity, self.calc.tariff.spot_excl_vat = found
+            self.spot_auto = True
         self._last: dict[str, float | None] = {s: None for s in self.sources}
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self._listeners: list[Callable[[], None]] = []
@@ -139,11 +159,15 @@ class NetFeeTracker:
         self._unsubs.append(
             self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._on_stop)
         )
+        self._unsubs.append(
+            async_call_later(self.hass, 600, self._on_startup_check)
+        )
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        ir.async_delete_issue(self.hass, DOMAIN, f"stale_source_{self.entry.entry_id}")
         if self._pending_notify:
             self._pending_notify()
             self._pending_notify = None
@@ -210,6 +234,9 @@ class NetFeeTracker:
                 if row.get("mean") is None or row.get("start") is None:
                     continue
                 prices[self._row_start(row["start"])] = float(row["mean"]) * factor
+            if not prices:
+                # T.ex. HACS Nordpool har ingen medelvärdesstatistik – använd tillståndshistoriken
+                prices = await self._async_prices_from_history(month_start, end, factor)
 
         hours: dict[datetime, float] = {}
         for rows in stats.values():
@@ -227,6 +254,82 @@ class NetFeeTracker:
         self.calc.month.energy_kwh += current_kwh
         self.backfilled = True
         _LOGGER.debug("Återskapade %d timmar från statistik", len(hours))
+
+    async def _async_prices_from_history(
+        self, start: datetime, end: datetime, factor: float
+    ) -> dict[datetime, float]:
+        try:
+            from homeassistant.components.recorder import get_instance, history
+        except ImportError:
+            return {}
+        entity_id = self.spot_entity
+
+        def _load() -> list[State]:
+            # En sekund tidigare så att ett pris exakt på timgränsen kommer med
+            result = history.state_changes_during_period(
+                self.hass,
+                dt_util.as_utc(start) - timedelta(seconds=1),
+                dt_util.as_utc(end),
+                entity_id,
+                no_attributes=True,
+                include_start_time_state=True,
+            )
+            return result.get(entity_id, [])
+
+        try:
+            states = await get_instance(self.hass).async_add_executor_job(_load)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Ingen prishistorik: %s", err)
+            return {}
+        points: list[tuple[datetime, float | None]] = []
+        for st in states:
+            try:
+                val: float | None = float(st.state) * factor
+            except (TypeError, ValueError):
+                val = None
+            points.append((dt_util.as_local(st.last_changed), val))
+        result = hourly_time_weighted(points, start, end)
+        _LOGGER.debug("Spotpris för %d timmar från tillståndshistorik", len(result))
+        return result
+
+    # ---------- inaktuell källa ----------
+    def _source_report_time(self) -> datetime | None:
+        times = []
+        for entity_id in self.sources:
+            st = self.hass.states.get(entity_id)
+            if st is None or st.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+                continue
+            times.append(getattr(st, "last_reported", None) or st.last_updated)
+        return max(times) if times else None
+
+    @callback
+    def _on_startup_check(self, _now: datetime) -> None:
+        self._check_stale(dt_util.utcnow())
+
+    @callback
+    def _check_stale(self, now: datetime) -> None:
+        self.source_last_report = self._source_report_time()
+        stale = self.source_last_report is None or now - self.source_last_report > STALE_AFTER
+        issue_id = f"stale_source_{self.entry.entry_id}"
+        if stale and not self.source_stale:
+            _LOGGER.warning(
+                "Energikällan %s har inte rapporterat sedan %s", self.sources, self.source_last_report
+            )
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="stale_source",
+                translation_placeholders={
+                    "name": self.entry.title,
+                    "sources": ", ".join(self.sources),
+                },
+            )
+        elif not stale and self.source_stale:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        self.source_stale = stale
 
     @staticmethod
     def _row_start(start: Any) -> datetime:
@@ -292,6 +395,7 @@ class NetFeeTracker:
 
     @callback
     def _on_hour(self, now: datetime) -> None:
+        self._check_stale(dt_util.utcnow())
         self.calc.roll(dt_util.as_local(now))
         self._store.async_delay_save(self._data, SAVE_DELAY)
         self._notify(force=True)

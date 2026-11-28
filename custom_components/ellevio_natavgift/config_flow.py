@@ -10,6 +10,10 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .calc import is_price_unit, nordpool_custom_vat
 from .calc import DEFAULT_EFFECT_PRICE, DEFAULT_ENERGY_TAX_ORE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
 from .const import (
     AREA_OPTIONS,
@@ -77,6 +81,36 @@ def _source_schema(defaults: dict[str, Any], with_name: bool) -> vol.Schema:
     return vol.Schema(fields)
 
 
+def validate_sources(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[str, str]:
+    """Kontrollera energikällor och spotsensor. Returnerar fel per fält."""
+    errors: dict[str, str] = {}
+    sources = user_input.get(CONF_SOURCES) or []
+    if not sources:
+        errors[CONF_SOURCES] = "no_sources"
+    else:
+        registry = er.async_get(hass)
+        for entity_id in sources:
+            entry = registry.async_get(entity_id)
+            # Tibbers månads-/dygnssensorer uppdateras i efterhand – bara Pulse-räknaren duger
+            if entry and entry.platform == "tibber" and "accumulated_consumption" not in entity_id:
+                errors[CONF_SOURCES] = "tibber_delayed"
+                break
+
+    spot = user_input.get(CONF_SPOT)
+    if spot:
+        state = hass.states.get(spot)
+        unit = state.attributes.get("unit_of_measurement") if state else None
+        if state is not None and not is_price_unit(unit):
+            errors[CONF_SPOT] = "spot_unit"
+        else:
+            excl = bool(user_input.get(CONF_SPOT_EXCL_VAT))
+            vat = nordpool_custom_vat(spot)
+            core_nord_pool = "nord_pool" in spot and "current_price" in spot
+            if (vat is not None and (vat > 0) == excl) or (core_nord_pool and not excl):
+                errors[CONF_SPOT_EXCL_VAT] = "spot_vat_mismatch"
+    return errors
+
+
 def _price_schema(defaults: dict[str, Any]) -> vol.Schema:
     fuse = str(defaults.get(CONF_FUSE, "20"))
     return vol.Schema(
@@ -115,9 +149,8 @@ class EllevioConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            if not user_input[CONF_SOURCES]:
-                errors[CONF_SOURCES] = "no_sources"
-            else:
+            errors = validate_sources(self.hass, user_input)
+            if not errors:
                 self._data = {CONF_SPOT: None, **user_input}
                 return await self.async_step_prices()
         return self.async_show_form(
@@ -148,9 +181,8 @@ class EllevioOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         current = self._current()
         if user_input is not None:
-            if not user_input[CONF_SOURCES]:
-                errors[CONF_SOURCES] = "no_sources"
-            else:
+            errors = validate_sources(self.hass, user_input)
+            if not errors:
                 self._data = {CONF_SPOT: None, **user_input}
                 # Byts säkring föreslås den nya fasta avgiften
                 if str(user_input[CONF_FUSE]) != str(current.get(CONF_FUSE)):
@@ -159,7 +191,9 @@ class EllevioOptionsFlow(OptionsFlow):
                 self._defaults = current
                 return await self.async_step_prices()
         return self.async_show_form(
-            step_id="init", data_schema=_source_schema(current, False), errors=errors
+            step_id="init",
+            data_schema=_source_schema({**current, **(user_input or {})}, False),
+            errors=errors,
         )
 
     async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

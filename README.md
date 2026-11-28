@@ -66,8 +66,14 @@ I inställningarna väljer du **elområde (SE1–SE4)** och kan även välja en 
 
 - **Tibber:** välj `Electricity price` (inkl. moms). Låt "Spotpriset är exkl. moms" vara avslaget.
 - **Nord Pool (core-integrationen):** välj `Current price` (exkl. moms) och slå på "Spotpriset är exkl. moms".
-- **Tomt:** integrationen letar efter en Nord Pool-sensor för valt elområde
-  (`sensor.nord_pool_se3_current_price` o.s.v.). Den måste finnas när integrationen startar.
+- **Nordpool (HACS):** momsen framgår av entitets-id:t – `sensor.nordpool_kwh_se3_sek_3_10_025`
+  slutar på `_025` = inkl. 25 % moms, så rutan ska vara avslagen.
+- **Tomt:** integrationen letar efter en Nord Pool-sensor för valt elområde (core eller HACS)
+  och ställer in momsen automatiskt. Sensorn måste finnas när integrationen startar.
+
+Inställningsflödet stoppar felaktiga val: fel enhet på spotsensorn, momsruta som inte stämmer med
+en Nord Pool-sensor, och Tibbers månads-/dygnssensorer som energikälla (de uppdateras i efterhand
+utan Pulse).
 
 Med spotpris får du tre extra sensorer:
 
@@ -86,6 +92,12 @@ Bor du i en kommun med reducerad energiskatt kan du kryssa i
 **"Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"**, så dras avdraget av automatiskt
 (36,0 − 9,6 = 26,4 öre exkl. moms).
 
+## Om energisensorn slutar uppdateras
+
+Har källan inte rapporterat på två timmar skapas en varning under *Inställningar → Reparationer*,
+och sensorn *Förbrukning denna månad* får attributet `källa_inaktuell: true`. Varningen försvinner
+av sig själv när källan rapporterar igen.
+
 ## Omstarter
 
 Månadens avslutade timmar återskapas från Home Assistants långtidsstatistik vid start
@@ -98,4 +110,5 @@ effekttopp.
 - Beräknat värde – Ellevios faktura bygger på elmätarens timvärden och kan skilja några kronor.
 - Fast avgift räknas för hela månaden (ingen dagsproportionering vid flytt).
 - Ingen ersättning för inmatning/solceller ingår.
-- Spotkostnad för timmar som återskapas vid omstart kräver att spotsensorn har statistik (`state_class: measurement`); annars visas kWh utan pris i attributet `kwh_utan_spotpris`.
+- Spotkostnad bakåt i tiden hämtas från långtidsstatistik, och annars från tillståndshistoriken
+  (normalt 10 dagar i recordern). Äldre timmar utan pris visas i attributet `kwh_utan_spotpris`.

@@ -36,7 +36,10 @@
       }
     },
     "error": {
-      "no_sources": "Select at least one energy sensor."
+      "no_sources": "Select at least one energy sensor.",
+      "tibber_delayed": "Tibber's monthly/daily sensors update with a delay. Choose SlimmeLezer or Tibber Pulse 'Accumulated consumption'.",
+      "spot_unit": "The spot price sensor must have a unit of SEK/kWh, öre/kWh or SEK/MWh.",
+      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT)."
     }
   },
   "options": {
@@ -75,7 +78,10 @@
       }
     },
     "error": {
-      "no_sources": "Select at least one energy sensor."
+      "no_sources": "Select at least one energy sensor.",
+      "tibber_delayed": "Tibber's monthly/daily sensors update with a delay. Choose SlimmeLezer or Tibber Pulse 'Accumulated consumption'.",
+      "spot_unit": "The spot price sensor must have a unit of SEK/kWh, öre/kWh or SEK/MWh.",
+      "spot_vat_mismatch": "VAT setting does not match the sensor. Nord Pool (core) is excl. VAT; for HACS Nordpool the VAT is in the entity id (…_025 = incl. 25% VAT)."
     }
   },
   "selector": {
@@ -130,6 +136,12 @@
       "total_cost_month": {
         "name": "Total electricity cost this month"
       }
+    }
+  },
+  "issues": {
+    "stale_source": {
+      "title": "{name}: energy sensor is not updating",
+      "description": "The energy sensor ({sources}) has not reported for over two hours, so the grid cost is not being updated. Check the SlimmeLezer/Tibber Pulse or change the source in the integration options."
     }
   }
 }

@@ -85,3 +85,20 @@ def test_spot_cost_and_total_price():
     assert c.month.spot_missing_kwh == 1
     assert round(c.tariff.total_price_kr(0.80), 4) == round(1.0 + 0.71, 4)
     assert round(c.total_cost_with_spot(), 2) == round(c.total_cost() + 2.0, 2)
+
+
+def test_hourly_time_weighted_quarter_prices():
+    from custom_components.ellevio_natavgift.calc import hourly_time_weighted
+    pts = [(t(2, 0, 0), 1.0), (t(2, 0, 15), 2.0), (t(2, 0, 30), 3.0), (t(2, 0, 45), 4.0),
+           (t(2, 1, 0), None), (t(2, 1, 30), 2.0)]
+    res = hourly_time_weighted(pts, t(2, 0), t(2, 2))
+    assert round(res[t(2, 0)], 4) == 2.5
+    assert res[t(2, 1)] == 2.0  # 'unavailable' första halvtimmen hoppas över
+
+
+def test_nordpool_vat_and_units():
+    from custom_components.ellevio_natavgift.calc import nordpool_custom_vat, is_price_unit
+    assert nordpool_custom_vat("sensor.nordpool_kwh_se3_sek_3_10_025") == 0.25
+    assert nordpool_custom_vat("sensor.nordpool_kwh_se3_sek_3_10_0") == 0.0
+    assert nordpool_custom_vat("sensor.nord_pool_se3_current_price") is None
+    assert is_price_unit("SEK/kWh") and is_price_unit("öre/kWh") and not is_price_unit("kWh")

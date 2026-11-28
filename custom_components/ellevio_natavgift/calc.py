@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 import calendar
+import re
 
 VAT = 0.25
 MAX_DELTA_KWH = 100.0  # större hopp i mätarställning tolkas som fel/mätarbyte
@@ -299,3 +300,45 @@ def meter_delta(last: float | None, new: float) -> tuple[float, float]:
     if delta > MAX_DELTA_KWH:
         return 0.0, new
     return delta, new
+
+
+_NORDPOOL_CUSTOM = re.compile(r"^sensor\.nordpool_[a-z]+_[a-z0-9]+_[a-z]+_\d+_\d+_(\d+)$")
+
+
+def nordpool_custom_vat(entity_id: str) -> float | None:
+    """Momssats i HACS-integrationen Nord Pools entitets-id (…_3_10_025 -> 0,25).
+
+    Returnerar None om entiteten inte följer den namngivningen.
+    """
+    m = _NORDPOOL_CUSTOM.match(entity_id)
+    if not m:
+        return None
+    return int(m.group(1)) / 100
+
+
+def is_price_unit(unit: str | None) -> bool:
+    unit_l = (unit or "").lower().replace(" ", "")
+    return unit_l.endswith("/kwh") or unit_l.endswith("/mwh")
+
+
+def hourly_time_weighted(
+    points: list[tuple[datetime, float | None]], start: datetime, end: datetime
+) -> dict[datetime, float]:
+    """Tidsviktat medelvärde per timme ur en tillståndshistorik (värde gäller till nästa ändring)."""
+    pts = sorted(points, key=lambda p: p[0])
+    sums: dict[datetime, float] = {}
+    secs: dict[datetime, float] = {}
+    for i, (ts, val) in enumerate(pts):
+        seg_start = max(ts, start)
+        seg_end = min(pts[i + 1][0] if i + 1 < len(pts) else end, end)
+        if val is None or seg_end <= seg_start:
+            continue
+        cur = seg_start
+        while cur < seg_end:
+            h = hour_start(cur)
+            nxt = min(h + timedelta(hours=1), seg_end)
+            dur = (nxt - cur).total_seconds()
+            sums[h] = sums.get(h, 0.0) + val * dur
+            secs[h] = secs.get(h, 0.0) + dur
+            cur = nxt
+    return {h: sums[h] / secs[h] for h in sums if secs[h] > 0}

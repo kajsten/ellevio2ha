@@ -36,7 +36,10 @@
       }
     },
     "error": {
-      "no_sources": "Välj minst en energisensor."
+      "no_sources": "Välj minst en energisensor.",
+      "tibber_delayed": "Tibbers månads- och dygnssensorer uppdateras i efterhand. Välj SlimmeLezer eller Tibber Pulse ”Accumulated consumption”.",
+      "spot_unit": "Spotprissensorn måste ha enheten kr/kWh, öre/kWh eller kr/MWh.",
+      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms)."
     }
   },
   "options": {
@@ -75,7 +78,10 @@
       }
     },
     "error": {
-      "no_sources": "Välj minst en energisensor."
+      "no_sources": "Välj minst en energisensor.",
+      "tibber_delayed": "Tibbers månads- och dygnssensorer uppdateras i efterhand. Välj SlimmeLezer eller Tibber Pulse ”Accumulated consumption”.",
+      "spot_unit": "Spotprissensorn måste ha enheten kr/kWh, öre/kWh eller kr/MWh.",
+      "spot_vat_mismatch": "Momsinställningen stämmer inte med sensorn. Nord Pool (core) är exkl. moms; för HACS Nordpool framgår momsen av entitets-id:t (…_025 = inkl. 25 % moms)."
     }
   },
   "selector": {
@@ -130,6 +136,12 @@
       "total_cost_month": {
         "name": "Total elkostnad denna månad"
       }
+    }
+  },
+  "issues": {
+    "stale_source": {
+      "title": "{name}: energisensorn uppdateras inte",
+      "description": "Energisensorn ({sources}) har inte rapporterat på över två timmar, så elnätskostnaden räknas inte upp. Kontrollera SlimmeLezer/Tibber Pulse eller byt källa i integrationens inställningar."
     }
   }
 }

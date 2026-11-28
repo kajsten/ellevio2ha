@@ -103,6 +103,13 @@ SENSORS: tuple[EllevioSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         suggested_display_precision=2,
         value_fn=lambda t: round(t.calc.month.energy_kwh, 3),
+        attrs_fn=lambda t: {
+            "källor": t.sources,
+            "källa_senast_rapporterad": (
+                t.source_last_report.isoformat() if t.source_last_report else None
+            ),
+            "källa_inaktuell": t.source_stale,
+        },
     ),
     EllevioSensorDescription(
         key="variable_price",

@@ -94,3 +94,67 @@ async def test_options_flow(hass: HomeAssistant, enable_custom_integrations):
     price = next(s for s in sensors if "variable_grid_price" in s.entity_id)
     assert float(price.state) == 0.59
     assert price.attributes["elområde"] == "SE1"
+
+
+async def test_validation_bovallstrand_case(hass: HomeAssistant, enable_custom_integrations):
+    """Tibber-månadssensor och HACS Nordpool med fel moms ska stoppas i flödet."""
+    from homeassistant.helpers import entity_registry as er
+    reg = er.async_get(hass)
+    tib = reg.async_get_or_create("sensor", "tibber", "kv3_monthly", suggested_object_id="kvadratgatan_3_monthly_net_consumption")
+    hass.states.async_set(tib.entity_id, "282.39", ATTRS)
+    hass.states.async_set(SRC, "16140.5", ATTRS)
+    np = "sensor.nordpool_kwh_se3_sek_3_10_025"
+    hass.states.async_set(np, "2.241", {"unit_of_measurement": "SEK/kWh"})
+
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    base = {"name": "Bovall", "fuse": "25", "price_area": "SE3"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**base, "energy_sources": [tib.entity_id], "spot_price_entity": np, "spot_excl_vat": True})
+    assert r["errors"] == {"energy_sources": "tibber_delayed", "spot_excl_vat": "spot_vat_mismatch"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**base, "energy_sources": [SRC], "spot_price_entity": SRC, "spot_excl_vat": False})
+    assert r["errors"] == {"spot_price_entity": "spot_unit"}
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {**base, "energy_sources": [SRC], "spot_price_entity": np, "spot_excl_vat": False})
+    assert r["step_id"] == "prices"
+
+
+async def test_autodetect_hacs_nordpool(hass: HomeAssistant, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    hass.states.async_set(SRC, "500", ATTRS)
+    hass.states.async_set("sensor.nordpool_kwh_se3_sek_3_10_025", "2.0", {"unit_of_measurement": "SEK/kWh"})
+    entry = MockConfigEntry(domain=DOMAIN, title="Auto", data={
+        "energy_sources": [SRC], "fuse": "25", "price_area": "SE3", "spot_price_entity": None,
+        "spot_excl_vat": True, "fixed_fee": 740, "transfer_ore": 26.0, "include_energy_tax": True,
+        "energy_tax_ore": 36.0, "effect_simulation": False, "effect_price": 81.25})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    price = next(s for s in hass.states.async_all("sensor") if "total_electricity_price" in s.entity_id)
+    # Auto-detekterad HACS-sensor är inkl. moms -> ingen extra moms trots att rutan var på
+    assert price.attributes["spotsensor_automatisk"] is True
+    assert float(price.state) == round(2.0 + 0.71, 4)
+
+
+async def test_stale_source_issue(hass: HomeAssistant, freezer: FrozenDateTimeFactory, enable_custom_integrations):
+    from homeassistant.helpers import issue_registry as ir
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    await hass.config.async_set_time_zone("Europe/Stockholm")
+    tz = dt_util.get_default_time_zone()
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 10, 30, tzinfo=tz)))
+    hass.states.async_set(SRC, "500", ATTRS)
+    entry = MockConfigEntry(domain=DOMAIN, title="Stale", data={"energy_sources": [SRC], "fuse": "25"})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    issue_id = f"stale_source_{entry.entry_id}"
+
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 13, 0, 2, tzinfo=tz)))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+    hass.states.async_set(SRC, "501", ATTRS)
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 14, 0, 2, tzinfo=tz)))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    cons = next(s for s in hass.states.async_all("sensor") if "consumption_this_month" in s.entity_id)
+    assert cons.attributes["källa_inaktuell"] is False
