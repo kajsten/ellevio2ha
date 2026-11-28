@@ -1,0 +1,135 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ellevio grid fee",
+        "data": {
+          "name": "Name",
+          "energy_sources": "Energy sensor(s) – meter reading in kWh",
+          "fuse": "Main fuse",
+          "price_area": "Price area",
+          "spot_price_entity": "Spot price sensor (optional)",
+          "spot_excl_vat": "Spot price is excl. VAT"
+        },
+        "data_description": {
+          "energy_sources": "E.g. SlimmeLezer 'Energy Consumed' or Tibber Pulse 'Accumulated consumption'. Multiple sensors are summed.",
+          "price_area": "Used to auto-detect the Nord Pool sensor and shown in attributes. Does not affect Ellevio's grid price.",
+          "spot_price_entity": "E.g. Tibber electricity price (incl. VAT) or Nord Pool (excl. VAT). If empty, the Nord Pool sensor for the area is auto-detected.",
+          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber."
+        }
+      },
+      "prices": {
+        "title": "Prices (Ellevio from 1 June 2026)",
+        "description": "Prefilled with Ellevio's price list for 16–63 A fuse subscriptions. Fixed fee and transfer fee incl. VAT, energy tax excl. VAT (as published by Skatteverket).",
+        "data": {
+          "fixed_fee": "Fixed fee",
+          "transfer_ore": "Transfer fee",
+          "include_energy_tax": "Include energy tax (billed on grid invoice)",
+          "energy_tax_ore": "Energy tax excl. VAT",
+          "effect_simulation": "Simulate power tariff (old model)",
+          "effect_price": "Power price for simulation",
+          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)"
+        },
+        "data_description": {
+          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Select at least one energy sensor."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Source and fuse",
+        "data": {
+          "energy_sources": "Energy sensor(s) – meter reading in kWh",
+          "fuse": "Main fuse",
+          "price_area": "Price area",
+          "spot_price_entity": "Spot price sensor (optional)",
+          "spot_excl_vat": "Spot price is excl. VAT"
+        },
+        "data_description": {
+          "energy_sources": "E.g. SlimmeLezer 'Energy Consumed' or Tibber Pulse 'Accumulated consumption'. Multiple sensors are summed.",
+          "price_area": "Used to auto-detect the Nord Pool sensor and shown in attributes. Does not affect Ellevio's grid price.",
+          "spot_price_entity": "E.g. Tibber electricity price (incl. VAT) or Nord Pool (excl. VAT). If empty, the Nord Pool sensor for the area is auto-detected.",
+          "spot_excl_vat": "Enable for Nord Pool, disable for Tibber."
+        }
+      },
+      "prices": {
+        "title": "Prices (Ellevio from 1 June 2026)",
+        "description": "Prefilled with Ellevio's price list for 16–63 A fuse subscriptions. Fixed fee and transfer fee incl. VAT, energy tax excl. VAT (as published by Skatteverket).",
+        "data": {
+          "fixed_fee": "Fixed fee",
+          "transfer_ore": "Transfer fee",
+          "include_energy_tax": "Include energy tax (billed on grid invoice)",
+          "energy_tax_ore": "Energy tax excl. VAT",
+          "effect_simulation": "Simulate power tariff (old model)",
+          "effect_price": "Power price for simulation",
+          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)"
+        },
+        "data_description": {
+          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Select at least one energy sensor."
+    }
+  },
+  "selector": {
+    "fuse": {
+      "options": {
+        "16": "16 A",
+        "20": "20 A",
+        "25": "25 A",
+        "35": "35 A",
+        "50": "50 A",
+        "63": "63 A"
+      }
+    },
+    "price_area": {
+      "options": {
+        "SE1": "SE1",
+        "SE2": "SE2",
+        "SE3": "SE3",
+        "SE4": "SE4"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cost_month": {
+        "name": "Grid cost this month"
+      },
+      "cost_forecast": {
+        "name": "Grid cost forecast"
+      },
+      "energy_month": {
+        "name": "Consumption this month"
+      },
+      "variable_price": {
+        "name": "Variable grid price"
+      },
+      "hour_power": {
+        "name": "Hourly average power (projected)"
+      },
+      "peak_average": {
+        "name": "Peak average"
+      },
+      "effect_fee_sim": {
+        "name": "Simulated power fee"
+      },
+      "total_price": {
+        "name": "Total electricity price"
+      },
+      "spot_cost_month": {
+        "name": "Spot cost this month"
+      },
+      "total_cost_month": {
+        "name": "Total electricity cost this month"
+      }
+    }
+  }
+}

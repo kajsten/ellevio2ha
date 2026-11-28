@@ -1,0 +1,96 @@
+from datetime import datetime
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.ellevio_natavgift.const import DOMAIN
+
+SRC = "sensor.slimmelezer_energy_consumed"
+ATTRS = {"unit_of_measurement": "kWh", "device_class": "energy", "state_class": "total_increasing"}
+
+
+async def test_flow_and_sensors(hass: HomeAssistant, freezer: FrozenDateTimeFactory, enable_custom_integrations):
+    await hass.config.async_set_time_zone("Europe/Stockholm")
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 17, 5, tzinfo=dt_util.get_default_time_zone())))
+    hass.states.async_set(SRC, "10000.0", ATTRS)
+    # Nord Pool-sensor ska hittas automatiskt via elområde SE3
+    hass.states.async_set("sensor.nord_pool_se3_current_price", "1.20", {"unit_of_measurement": "SEK/kWh"})
+
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"name": "Täby elnät", "energy_sources": [SRC], "fuse": "25", "price_area": "SE3", "spot_excl_vat": True}
+    )
+    assert result["step_id"] == "prices"
+    schema_defaults = {str(k): k.default() for k in result["data_schema"].schema if hasattr(k, "default")}
+    assert schema_defaults["fixed_fee"] == 740.0
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {"fixed_fee": 740, "transfer_ore": 26.0, "include_energy_tax": True,
+         "energy_tax_ore": 36.0, "north_tax_deduction": False,
+         "effect_simulation": True, "effect_price": 81.25},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["spot_price_entity"] is None
+    await hass.async_block_till_done()
+
+    states = {s.entity_id: s for s in hass.states.async_all("sensor") if s.entity_id != SRC}
+    print(sorted(states))
+    cost_id = next(e for e in states if "elnatskostnad_denna_manad" in e or "grid_cost_this_month" in e)
+
+    hass.states.async_set(SRC, "10002.5", ATTRS)
+    await hass.async_block_till_done()
+    freezer.tick(20)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    cost = hass.states.get(cost_id)
+    print(cost.state, cost.attributes)
+    assert float(cost.state) == round(740 + 2.5 * 0.71, 2)
+    spot = next(hass.states.get(e) for e in states if "spot_cost" in e)
+    assert float(spot.state) == round(2.5 * 1.20 * 1.25, 2)
+    total_price = next(hass.states.get(e) for e in states if "total_electricity_price" in e)
+    assert float(total_price.state) == round(1.5 + 0.71, 4)
+    print(total_price.attributes)
+
+    # Timbyte -> topp registreras
+    freezer.move_to(dt_util.as_utc(datetime(2026, 11, 28, 18, 0, 2, tzinfo=dt_util.get_default_time_zone())))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    peak = next(s for e, s in [(e, hass.states.get(e)) for e in states] if "peak" in e or "effekttopp" in e)
+    print(peak.state, peak.attributes)
+    assert round(float(peak.state), 3) == round(2.5 / 3, 3)
+
+    assert await hass.config_entries.async_unload(result["result"].entry_id)
+
+
+async def test_options_flow(hass: HomeAssistant, enable_custom_integrations):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    hass.states.async_set(SRC, "500", ATTRS)
+    entry = MockConfigEntry(domain=DOMAIN, title="Test", data={
+        "energy_sources": [SRC], "fuse": "20", "fixed_fee": 590, "transfer_ore": 26.0,
+        "include_energy_tax": False, "energy_tax_ore": 36.0, "effect_simulation": False,
+        "effect_price": 81.25})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len([s for s in hass.states.async_all("sensor") if s.entity_id != SRC]) == 4
+
+    r = await hass.config_entries.options.async_init(entry.entry_id)
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {"energy_sources": [SRC], "fuse": "35", "price_area": "SE1", "spot_excl_vat": False})
+    defaults = {str(k): k.default() for k in r["data_schema"].schema if hasattr(k, "default")}
+    assert defaults["fixed_fee"] == 1130.0
+    r = await hass.config_entries.options.async_configure(r["flow_id"], {**defaults, "include_energy_tax": True, "effect_simulation": True, "north_tax_deduction": True})
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    sensors = [s for s in hass.states.async_all("sensor") if s.entity_id != SRC]
+    assert len(sensors) == 7  # ingen spotsensor -> inga spotsensorer
+    cost = next(s for s in sensors if "grid_cost_this_month" in s.entity_id)
+    assert float(cost.state) == 1130.0
+    price = next(s for s in sensors if "variable_grid_price" in s.entity_id)
+    assert float(price.state) == 0.59
+    assert price.attributes["elområde"] == "SE1"

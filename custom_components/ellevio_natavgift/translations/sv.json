@@ -1,0 +1,135 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ellevio elnätsavgift",
+        "data": {
+          "name": "Namn",
+          "energy_sources": "Energisensor(er) – mätarställning i kWh",
+          "fuse": "Huvudsäkring",
+          "price_area": "Elområde",
+          "spot_price_entity": "Spotprissensor (valfri)",
+          "spot_excl_vat": "Spotpriset är exkl. moms"
+        },
+        "data_description": {
+          "energy_sources": "Välj t.ex. SlimmeLezers ”Energy Consumed” eller Tibber Pulse ”Accumulated consumption”. Flera sensorer summeras (t.ex. tariff 1 + tariff 2).",
+          "price_area": "Används för att hitta Nord Pool-sensorn automatiskt och visas i attributen. Påverkar inte Ellevios nätpris.",
+          "spot_price_entity": "T.ex. Tibbers elpris (inkl. moms) eller Nord Pool (exkl. moms). Lämnas tom söks Nord Pool-sensorn för elområdet automatiskt.",
+          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber."
+        }
+      },
+      "prices": {
+        "title": "Priser (Ellevio från 1 juni 2026)",
+        "description": "Förifyllt med Ellevios prislista för säkringsabonnemang 16–63 A. Fast avgift och överföringsavgift anges inkl. moms, energiskatten exkl. moms (som Skatteverket anger den).",
+        "data": {
+          "fixed_fee": "Fast avgift",
+          "transfer_ore": "Överföringsavgift",
+          "include_energy_tax": "Räkna med energiskatt (debiteras på nätfakturan)",
+          "energy_tax_ore": "Energiskatt exkl. moms",
+          "effect_simulation": "Simulera effektavgift (gamla modellen)",
+          "effect_price": "Effektpris för simulering",
+          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"
+        },
+        "data_description": {
+          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Välj minst en energisensor."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Källa och säkring",
+        "data": {
+          "energy_sources": "Energisensor(er) – mätarställning i kWh",
+          "fuse": "Huvudsäkring",
+          "price_area": "Elområde",
+          "spot_price_entity": "Spotprissensor (valfri)",
+          "spot_excl_vat": "Spotpriset är exkl. moms"
+        },
+        "data_description": {
+          "energy_sources": "Välj t.ex. SlimmeLezers ”Energy Consumed” eller Tibber Pulse ”Accumulated consumption”. Flera sensorer summeras (t.ex. tariff 1 + tariff 2).",
+          "price_area": "Används för att hitta Nord Pool-sensorn automatiskt och visas i attributen. Påverkar inte Ellevios nätpris.",
+          "spot_price_entity": "T.ex. Tibbers elpris (inkl. moms) eller Nord Pool (exkl. moms). Lämnas tom söks Nord Pool-sensorn för elområdet automatiskt.",
+          "spot_excl_vat": "Slå på för Nord Pool, av för Tibber."
+        }
+      },
+      "prices": {
+        "title": "Priser (Ellevio från 1 juni 2026)",
+        "description": "Förifyllt med Ellevios prislista för säkringsabonnemang 16–63 A. Fast avgift och överföringsavgift anges inkl. moms, energiskatten exkl. moms (som Skatteverket anger den).",
+        "data": {
+          "fixed_fee": "Fast avgift",
+          "transfer_ore": "Överföringsavgift",
+          "include_energy_tax": "Räkna med energiskatt (debiteras på nätfakturan)",
+          "energy_tax_ore": "Energiskatt exkl. moms",
+          "effect_simulation": "Simulera effektavgift (gamla modellen)",
+          "effect_price": "Effektpris för simulering",
+          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"
+        },
+        "data_description": {
+          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket."
+        }
+      }
+    },
+    "error": {
+      "no_sources": "Välj minst en energisensor."
+    }
+  },
+  "selector": {
+    "fuse": {
+      "options": {
+        "16": "16 A",
+        "20": "20 A",
+        "25": "25 A",
+        "35": "35 A",
+        "50": "50 A",
+        "63": "63 A"
+      }
+    },
+    "price_area": {
+      "options": {
+        "SE1": "SE1",
+        "SE2": "SE2",
+        "SE3": "SE3",
+        "SE4": "SE4"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cost_month": {
+        "name": "Elnätskostnad denna månad"
+      },
+      "cost_forecast": {
+        "name": "Prognos elnätskostnad"
+      },
+      "energy_month": {
+        "name": "Förbrukning denna månad"
+      },
+      "variable_price": {
+        "name": "Rörligt nätpris"
+      },
+      "hour_power": {
+        "name": "Timmedeleffekt (prognos)"
+      },
+      "peak_average": {
+        "name": "Effekttopp snitt"
+      },
+      "effect_fee_sim": {
+        "name": "Simulerad effektavgift"
+      },
+      "total_price": {
+        "name": "Totalt elpris"
+      },
+      "spot_cost_month": {
+        "name": "Spotkostnad denna månad"
+      },
+      "total_cost_month": {
+        "name": "Total elkostnad denna månad"
+      }
+    }
+  }
+}

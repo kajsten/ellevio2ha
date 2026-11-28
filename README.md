@@ -1,0 +1,101 @@
+# Ellevio elnätsavgift för Home Assistant
+
+Custom integration som räknar ut din elnätskostnad hos Ellevio i realtid utifrån
+en energisensor (mätarställning i kWh), till exempel från **SlimmeLezer** (HAN-porten)
+eller **Tibber Pulse**.
+
+## Så räknar Ellevio (från 1 juni 2026)
+
+Ellevio slopade effektavgiften 1 juni 2026 för säkringsabonnemang 16–63 A.
+Nu gäller:
+
+```
+elnätsavgift/mån = fast avgift (säkring) + 26,0 öre/kWh × förbrukning     (inkl. moms)
++ energiskatt 36,0 öre/kWh exkl. moms (= 45 öre inkl. moms) × förbrukning
+```
+
+| Huvudsäkring | Fast avgift inkl. moms |
+|---|---|
+| 16 A | 450 kr/mån |
+| 20 A | 590 kr/mån |
+| 25 A | 740 kr/mån |
+| 35 A | 1 130 kr/mån |
+| 50 A | 1 730 kr/mån |
+| 63 A | 2 480 kr/mån |
+
+Alla priser går att ändra i integrationens inställningar när Ellevio ändrar prislistan.
+
+## Installation
+
+**Manuellt:** kopiera mappen `custom_components/ellevio_natavgift` till
+`/config/custom_components/` och starta om Home Assistant.
+
+**HACS:** lägg repot som *Custom repository* (typ *Integration*) när det ligger på GitHub.
+
+Lägg sedan till via *Inställningar → Enheter och tjänster → Lägg till integration →
+Ellevio elnätsavgift*.
+
+## Välja källa
+
+| Källa | Sensor att välja | Kommentar |
+|---|---|---|
+| SlimmeLezer / ESPHome DSMR | `Energy Consumed` (aktiv energi uttag, kWh) | Bäst – mätarens egen ställning, uppdateras ofta |
+| Tibber Pulse | `Accumulated consumption` | Nollställs vid midnatt; hanteras automatiskt |
+| Flera tariffregister | Välj båda (t.ex. tariff 1 + 2) | Summeras |
+
+Tibber-integrationen *utan* Pulse ger bara timstatistik i efterhand (inte en sensor),
+och fungerar därför inte som källa.
+
+## Sensorer
+
+| Sensor | Beskrivning |
+|---|---|
+| Elnätskostnad denna månad | Fast avgift + överföring + energiskatt hittills (attribut visar uppdelning och föregående månad) |
+| Prognos elnätskostnad | Extrapolerad kostnad för hela månaden (visas efter 12 h) |
+| Förbrukning denna månad | kWh sedan månadens start |
+| Rörligt nätpris | kr/kWh inkl. moms och energiskatt |
+| Timmedeleffekt (prognos)* | Uppskattad medeleffekt för pågående timme |
+| Effekttopp snitt* | Snitt av 3 högsta timmar på olika dygn, natt 22–06 till hälften |
+| Simulerad effektavgift* | Vad den gamla effektavgiften (81,25 kr/kW) hade kostat |
+
+\* Om "Simulera effektavgift" är påslaget.
+
+## Elområde och spotpris
+
+I inställningarna väljer du **elområde (SE1–SE4)** och kan även välja en **spotprissensor**:
+
+- **Tibber:** välj `Electricity price` (inkl. moms). Låt "Spotpriset är exkl. moms" vara avslaget.
+- **Nord Pool (core-integrationen):** välj `Current price` (exkl. moms) och slå på "Spotpriset är exkl. moms".
+- **Tomt:** integrationen letar efter en Nord Pool-sensor för valt elområde
+  (`sensor.nord_pool_se3_current_price` o.s.v.). Den måste finnas när integrationen startar.
+
+Med spotpris får du tre extra sensorer:
+
+| Sensor | Beskrivning |
+|---|---|
+| Totalt elpris | Spotpris + nätpris + energiskatt, kr/kWh inkl. moms – passar Energipanelen |
+| Spotkostnad denna månad | Förbrukning × spotpris vid förbrukningstillfället |
+| Total elkostnad denna månad | Elnät + spot |
+
+Elområdet påverkar **inte** Ellevios nätpris (samma prislista i hela nätet).
+Elhandlarens påslag och månadsavgift ingår inte i spotkostnaden.
+
+## Energiskatt i norra Sverige
+
+Bor du i en kommun med reducerad energiskatt kan du kryssa i
+**"Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"**, så dras avdraget av automatiskt
+(36,0 − 9,6 = 26,4 öre exkl. moms).
+
+## Omstarter
+
+Månadens avslutade timmar återskapas från Home Assistants långtidsstatistik vid start
+(källsensorn måste ha `state_class: total_increasing`, vilket både SlimmeLezer och Tibber
+har). Energi som förbrukats medan HA var nere räknas in i månaden men inte i någon
+effekttopp.
+
+## Begränsningar
+
+- Beräknat värde – Ellevios faktura bygger på elmätarens timvärden och kan skilja några kronor.
+- Fast avgift räknas för hela månaden (ingen dagsproportionering vid flytt).
+- Ingen ersättning för inmatning/solceller ingår.
+- Spotkostnad för timmar som återskapas vid omstart kräver att spotsensorn har statistik (`state_class: measurement`); annars visas kWh utan pris i attributet `kwh_utan_spotpris`.

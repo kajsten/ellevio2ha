@@ -1,0 +1,13 @@
+{
+  "domain": "ellevio_natavgift",
+  "name": "Ellevio elnätsavgift",
+  "after_dependencies": ["recorder"],
+  "codeowners": ["@kajsten"],
+  "config_flow": true,
+  "documentation": "https://github.com/kajsten/ellevio2ha",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/kajsten/ellevio2ha/issues",
+  "requirements": [],
+  "version": "1.1.0"
+}

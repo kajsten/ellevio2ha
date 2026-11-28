@@ -1,0 +1,168 @@
+"""Konfigurationsflöde för Ellevio elnätsavgift."""
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
+from homeassistant.helpers import selector
+
+from .calc import DEFAULT_EFFECT_PRICE, DEFAULT_ENERGY_TAX_ORE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
+from .const import (
+    AREA_OPTIONS,
+    CONF_AREA,
+    CONF_NORTH,
+    CONF_SPOT,
+    CONF_SPOT_EXCL_VAT,
+    CONF_EFFECT_PRICE,
+    CONF_EFFECT_SIM,
+    CONF_ENERGY_TAX,
+    CONF_FIXED_FEE,
+    CONF_FUSE,
+    CONF_INCLUDE_TAX,
+    CONF_SOURCES,
+    CONF_TRANSFER,
+    DOMAIN,
+    FUSE_OPTIONS,
+)
+
+
+def _num(minimum: float, maximum: float, step: float, unit: str) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=minimum, max=maximum, step=step,
+            unit_of_measurement=unit, mode=selector.NumberSelectorMode.BOX,
+        )
+    )
+
+
+def _source_schema(defaults: dict[str, Any], with_name: bool) -> vol.Schema:
+    fields: dict[Any, Any] = {}
+    if with_name:
+        fields[vol.Required(CONF_NAME, default=defaults.get(CONF_NAME, "Ellevio elnät"))] = (
+            selector.TextSelector()
+        )
+    fields[vol.Required(CONF_SOURCES, default=defaults.get(CONF_SOURCES, []))] = (
+        selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="sensor", device_class="energy", multiple=True)
+        )
+    )
+    fields[vol.Required(CONF_FUSE, default=defaults.get(CONF_FUSE, "20"))] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=FUSE_OPTIONS,
+                mode=selector.SelectSelectorMode.DROPDOWN,
+                translation_key=CONF_FUSE,
+            )
+        )
+    )
+    fields[vol.Required(CONF_AREA, default=defaults.get(CONF_AREA, "SE3"))] = (
+        selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=AREA_OPTIONS,
+                mode=selector.SelectSelectorMode.DROPDOWN,
+                translation_key=CONF_AREA,
+            )
+        )
+    )
+    fields[
+        vol.Optional(CONF_SPOT, description={"suggested_value": defaults.get(CONF_SPOT)})
+    ] = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+    fields[vol.Required(CONF_SPOT_EXCL_VAT, default=defaults.get(CONF_SPOT_EXCL_VAT, False))] = (
+        selector.BooleanSelector()
+    )
+    return vol.Schema(fields)
+
+
+def _price_schema(defaults: dict[str, Any]) -> vol.Schema:
+    fuse = str(defaults.get(CONF_FUSE, "20"))
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_FIXED_FEE, default=defaults.get(CONF_FIXED_FEE, FUSE_FIXED_FEES.get(fuse, 590.0))
+            ): _num(0, 20000, 1, "kr/mån"),
+            vol.Required(
+                CONF_TRANSFER, default=defaults.get(CONF_TRANSFER, DEFAULT_TRANSFER_ORE)
+            ): _num(0, 500, 0.01, "öre/kWh"),
+            vol.Required(
+                CONF_INCLUDE_TAX, default=defaults.get(CONF_INCLUDE_TAX, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_ENERGY_TAX, default=defaults.get(CONF_ENERGY_TAX, DEFAULT_ENERGY_TAX_ORE)
+            ): _num(0, 200, 0.01, "öre/kWh"),
+            vol.Required(
+                CONF_NORTH, default=defaults.get(CONF_NORTH, False)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_EFFECT_SIM, default=defaults.get(CONF_EFFECT_SIM, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_EFFECT_PRICE, default=defaults.get(CONF_EFFECT_PRICE, DEFAULT_EFFECT_PRICE)
+            ): _num(0, 1000, 0.01, "kr/kW"),
+        }
+    )
+
+
+class EllevioConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if not user_input[CONF_SOURCES]:
+                errors[CONF_SOURCES] = "no_sources"
+            else:
+                self._data = {CONF_SPOT: None, **user_input}
+                return await self.async_step_prices()
+        return self.async_show_form(
+            step_id="user", data_schema=_source_schema(user_input or {}, True), errors=errors
+        )
+
+    async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            data = {**self._data, **user_input}
+            name = data.pop(CONF_NAME)
+            return self.async_create_entry(title=name, data=data)
+        return self.async_show_form(step_id="prices", data_schema=_price_schema(self._data))
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        return EllevioOptionsFlow()
+
+
+class EllevioOptionsFlow(OptionsFlow):
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+
+    def _current(self) -> dict[str, Any]:
+        return {**self.config_entry.data, **self.config_entry.options}
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        current = self._current()
+        if user_input is not None:
+            if not user_input[CONF_SOURCES]:
+                errors[CONF_SOURCES] = "no_sources"
+            else:
+                self._data = {CONF_SPOT: None, **user_input}
+                # Byts säkring föreslås den nya fasta avgiften
+                if str(user_input[CONF_FUSE]) != str(current.get(CONF_FUSE)):
+                    current.pop(CONF_FIXED_FEE, None)
+                current.update(self._data)
+                self._defaults = current
+                return await self.async_step_prices()
+        return self.async_show_form(
+            step_id="init", data_schema=_source_schema(current, False), errors=errors
+        )
+
+    async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={**self._data, **user_input})
+        return self.async_show_form(step_id="prices", data_schema=_price_schema(self._defaults))
