@@ -4,26 +4,28 @@ Custom integration som räknar ut din elnätskostnad hos Ellevio i realtid utifr
 en energisensor (mätarställning i kWh), till exempel från **SlimmeLezer** (HAN-porten)
 eller **Tibber Pulse**.
 
-## Så räknar Ellevio (från 1 juni 2026)
+## Så räknar Ellevio
 
-Ellevio slopade effektavgiften 1 juni 2026 för säkringsabonnemang 16–63 A.
-Nu gäller:
+Ellevio har sedan 1 juni 2026 en fast avgift (beroende på säkring) och en rörlig
+överföringsavgift. Energiskatten debiteras på nätfakturan.
 
 ```
-elnätsavgift/mån = fast avgift (säkring) + 26,0 öre/kWh × förbrukning     (inkl. moms)
-+ energiskatt 36,0 öre/kWh exkl. moms (= 45 öre inkl. moms) × förbrukning
+elnätsavgift/mån = fast avgift + överföringsavgift × kWh + energiskatt × 1,25 × kWh
 ```
 
-| Huvudsäkring | Fast avgift inkl. moms |
-|---|---|
-| 16 A | 450 kr/mån |
-| 20 A | 590 kr/mån |
-| 25 A | 740 kr/mån |
-| 35 A | 1 130 kr/mån |
-| 50 A | 1 730 kr/mån |
-| 63 A | 2 480 kr/mån |
+Integrationen har en **inbyggd prislista med giltighetsdatum** (`prices.py`) och byter
+automatiskt priser vid månadsskiftet:
 
-Alla priser går att ändra i integrationens inställningar när Ellevio ändrar prislistan.
+| Gäller från | 16 A | 20 A | 25 A | 35 A | 50 A | 63 A | Överföring |
+|---|---|---|---|---|---|---|---|
+| 2026-06-01 | 450 | 590 | 740 | 1 130 | 1 730 | 2 480 | 26,0 öre |
+| 2027-01-01 | 472 | 619 | 776 | 1 185 | 1 814 | 2 601 | 27,2 öre |
+
+Fast avgift i kr/mån, alla priser inkl. moms. Energiskatt (exkl. moms): 36,0 öre (2026),
+36,2 öre (januari 2027), 36,0 öre från februari 2027 (föreslaget).
+
+Vill du ange egna priser stänger du av **Följ Ellevios prislista automatiskt** i inställningarna.
+När Ellevio aviserar nya priser läggs de in i `prices.py` och släpps som en ny version.
 
 ## Installation
 

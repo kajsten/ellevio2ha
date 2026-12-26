@@ -24,7 +24,7 @@
       },
       "prices": {
         "title": "Prices (Ellevio from 1 June 2026)",
-        "description": "Prefilled with Ellevio's price list for 16–63 A fuse subscriptions. Fixed fee and transfer fee incl. VAT, energy tax excl. VAT (as published by Skatteverket).",
+        "description": "With automatic prices Ellevio's built-in price list for 16–63 A fuse subscriptions is used. Turn off to enter your own: fixed and transfer fee incl. VAT, energy tax excl. VAT.",
         "data": {
           "fixed_fee": "Fixed fee",
           "transfer_ore": "Transfer fee",
@@ -32,10 +32,12 @@
           "energy_tax_ore": "Energy tax excl. VAT",
           "effect_simulation": "Simulate power tariff (old model)",
           "effect_price": "Power price for simulation",
-          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)"
+          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)",
+          "auto_prices": "Follow Ellevio's price list automatically"
         },
         "data_description": {
-          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket."
+          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket.",
+          "auto_prices": "Recommended. Fixed fee, transfer fee and energy tax switch automatically at the start of the month when new prices apply. The fields below are only used when this is off."
         }
       }
     },
@@ -71,7 +73,7 @@
       },
       "prices": {
         "title": "Prices (Ellevio from 1 June 2026)",
-        "description": "Prefilled with Ellevio's price list for 16–63 A fuse subscriptions. Fixed fee and transfer fee incl. VAT, energy tax excl. VAT (as published by Skatteverket).",
+        "description": "With automatic prices Ellevio's built-in price list for 16–63 A fuse subscriptions is used. Turn off to enter your own: fixed and transfer fee incl. VAT, energy tax excl. VAT.",
         "data": {
           "fixed_fee": "Fixed fee",
           "transfer_ore": "Transfer fee",
@@ -79,10 +81,12 @@
           "energy_tax_ore": "Energy tax excl. VAT",
           "effect_simulation": "Simulate power tariff (old model)",
           "effect_price": "Power price for simulation",
-          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)"
+          "north_tax_deduction": "Reduced energy tax in northern Sweden (−9.6 öre/kWh)",
+          "auto_prices": "Follow Ellevio's price list automatically"
         },
         "data_description": {
-          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket."
+          "north_tax_deduction": "Applies to certain municipalities in northern Sweden per Skatteverket.",
+          "auto_prices": "Recommended. Fixed fee, transfer fee and energy tax switch automatically at the start of the month when new prices apply. The fields below are only used when this is off."
         }
       }
     },

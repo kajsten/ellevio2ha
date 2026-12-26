@@ -15,6 +15,7 @@ CONF_AREA = "price_area"
 CONF_SPOT = "spot_price_entity"
 CONF_SPOT_EXCL_VAT = "spot_excl_vat"
 CONF_NORTH = "north_tax_deduction"
+CONF_AUTO_PRICES = "auto_prices"
 CONF_SUPPLIER_COST = "supplier_cost_entity"
 CONF_SUPPLIER_KWH = "supplier_kwh_entity"
 

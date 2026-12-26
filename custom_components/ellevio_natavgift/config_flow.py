@@ -13,11 +13,15 @@ from homeassistant.helpers import selector
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from homeassistant.util import dt as dt_util
+
 from .calc import is_price_unit, nordpool_custom_vat
+from .prices import energy_tax_for, fixed_fee_for, price_list_for
 from .calc import DEFAULT_EFFECT_PRICE, DEFAULT_ENERGY_TAX_ORE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
 from .const import (
     AREA_OPTIONS,
     CONF_AREA,
+    CONF_AUTO_PRICES,
     CONF_NORTH,
     CONF_SPOT,
     CONF_SPOT_EXCL_VAT,
@@ -129,19 +133,23 @@ def validate_sources(hass: HomeAssistant, user_input: dict[str, Any]) -> dict[st
 
 def _price_schema(defaults: dict[str, Any]) -> vol.Schema:
     fuse = str(defaults.get(CONF_FUSE, "20"))
+    today = dt_util.now().date()
     return vol.Schema(
         {
             vol.Required(
-                CONF_FIXED_FEE, default=defaults.get(CONF_FIXED_FEE, FUSE_FIXED_FEES.get(fuse, 590.0))
+                CONF_AUTO_PRICES, default=defaults.get(CONF_AUTO_PRICES, True)
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_FIXED_FEE, default=defaults.get(CONF_FIXED_FEE, fixed_fee_for(today, fuse))
             ): _num(0, 20000, 1, "kr/mån"),
             vol.Required(
-                CONF_TRANSFER, default=defaults.get(CONF_TRANSFER, DEFAULT_TRANSFER_ORE)
+                CONF_TRANSFER, default=defaults.get(CONF_TRANSFER, price_list_for(today).transfer_ore)
             ): _num(0, 500, 0.01, "öre/kWh"),
             vol.Required(
                 CONF_INCLUDE_TAX, default=defaults.get(CONF_INCLUDE_TAX, True)
             ): selector.BooleanSelector(),
             vol.Required(
-                CONF_ENERGY_TAX, default=defaults.get(CONF_ENERGY_TAX, DEFAULT_ENERGY_TAX_ORE)
+                CONF_ENERGY_TAX, default=defaults.get(CONF_ENERGY_TAX, energy_tax_for(today))
             ): _num(0, 200, 0.01, "öre/kWh"),
             vol.Required(
                 CONF_NORTH, default=defaults.get(CONF_NORTH, False)

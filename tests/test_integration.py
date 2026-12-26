@@ -202,3 +202,54 @@ async def test_supplier_pair_required(hass: HomeAssistant, enable_custom_integra
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "X", "energy_sources": [SRC], "fuse": "25", "price_area": "SE3", "spot_excl_vat": False, "supplier_cost_entity": "sensor.kv3_monthly_cost"})
     assert r["errors"] == {"supplier_kwh_entity": "supplier_pair"}
+
+
+async def _setup_entry(hass, data):
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    entry = MockConfigEntry(domain=DOMAIN, title="Täby", data=data)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+def _sensor(hass, part):
+    return next(s for s in hass.states.async_all("sensor") if part in s.entity_id)
+
+
+async def test_auto_prices_switch_at_new_year(hass: HomeAssistant, freezer: FrozenDateTimeFactory, enable_custom_integrations):
+    await hass.config.async_set_time_zone("Europe/Stockholm")
+    tz = dt_util.get_default_time_zone()
+    freezer.move_to(dt_util.as_utc(datetime(2026, 12, 31, 22, 0, tzinfo=tz)))
+    hass.states.async_set(SRC, "1000", ATTRS)
+    # Gamla manuella värden finns sparade men ska ignoreras med automatiska priser (standard)
+    await _setup_entry(hass, {"energy_sources": [SRC], "fuse": "25", "fixed_fee": 740,
+                              "transfer_ore": 26.0, "energy_tax_ore": 36.0})
+    hass.states.async_set(SRC, "1010", ATTRS)
+    await hass.async_block_till_done()
+    freezer.tick(20); async_fire_time_changed(hass); await hass.async_block_till_done()
+    assert float(_sensor(hass, "grid_cost_this_month").state) == round(740 + 10 * 0.71, 2)
+
+    # Nyårsnatt: ny månad -> 2027 års priser
+    freezer.move_to(dt_util.as_utc(datetime(2027, 1, 1, 0, 0, 1, tzinfo=tz)))
+    async_fire_time_changed(hass); await hass.async_block_till_done()
+    hass.states.async_set(SRC, "1012", ATTRS)
+    await hass.async_block_till_done()
+    freezer.tick(20); async_fire_time_changed(hass); await hass.async_block_till_done()
+    cost = _sensor(hass, "grid_cost_this_month")
+    tax = 36.2 / 100 * 1.25
+    assert float(cost.state) == round(776 + 2 * (0.272 + tax), 2)
+    assert cost.attributes["föregående_månad"]["elnätskostnad_kr"] == round(740 + 10 * 0.71, 2)
+    assert "2027" in cost.attributes["prislista"]
+    assert float(_sensor(hass, "variable_grid_price").state) == round(0.272 + tax, 4)
+
+
+async def test_manual_prices_kept(hass: HomeAssistant, freezer: FrozenDateTimeFactory, enable_custom_integrations):
+    await hass.config.async_set_time_zone("Europe/Stockholm")
+    tz = dt_util.get_default_time_zone()
+    freezer.move_to(dt_util.as_utc(datetime(2027, 1, 5, 12, 0, tzinfo=tz)))
+    hass.states.async_set(SRC, "1000", ATTRS)
+    await _setup_entry(hass, {"energy_sources": [SRC], "fuse": "25", "auto_prices": False,
+                              "fixed_fee": 700, "transfer_ore": 20.0, "energy_tax_ore": 30.0})
+    assert float(_sensor(hass, "grid_cost_this_month").state) == 700.0
+    assert float(_sensor(hass, "variable_grid_price").state) == round(0.20 + 0.30 * 1.25, 4)

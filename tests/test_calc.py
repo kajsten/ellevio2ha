@@ -114,3 +114,16 @@ def test_supplier_month_cost_bovallstrand():
     # Månadens början: Tibber har inget än -> spotpris som reserv
     r0 = supplier_month_cost(0.0, 0.0, 5.0, fallback_price=2.0)
     assert r0["total"] == 10.0
+
+
+def test_price_schedule():
+    from datetime import date
+    from custom_components.ellevio_natavgift.prices import energy_tax_for, fixed_fee_for, price_list_for
+    assert fixed_fee_for(date(2026, 12, 1), "25") == 740
+    assert fixed_fee_for(date(2027, 1, 1), "25") == 776
+    assert fixed_fee_for(date(2027, 1, 1), "63") == 2601
+    assert price_list_for(date(2026, 12, 31)).transfer_ore == 26.0
+    assert price_list_for(date(2027, 1, 1)).transfer_ore == 27.20
+    assert energy_tax_for(date(2026, 12, 1)) == 36.0
+    assert energy_tax_for(date(2027, 1, 1)) == 36.2
+    assert energy_tax_for(date(2027, 2, 1)) == 36.0

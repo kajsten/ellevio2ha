@@ -46,6 +46,8 @@ def _cost_attrs(t: NetFeeTracker) -> dict[str, Any]:
         "energiskatt_öre_exkl_moms": round(c.tariff.effective_energy_tax_ore, 2),
         "skatteavdrag_norra_sverige": c.tariff.north_deduction,
         "elområde": t.area,
+        "automatiska_priser": t.auto_prices,
+        "prislista": t.price_source,
         "föregående_månad": c.previous_month,
         "återskapad_från_statistik": t.backfilled,
     }

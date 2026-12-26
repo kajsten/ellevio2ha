@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import logging
 from typing import Any
 
@@ -35,7 +35,9 @@ from .calc import (
     to_kwh,
 )
 from .calc import DEFAULT_ENERGY_TAX_ORE, DEFAULT_EFFECT_PRICE, DEFAULT_TRANSFER_ORE, FUSE_FIXED_FEES
+from .prices import energy_tax_for, fixed_fee_for, price_list_for
 from .const import (
+    CONF_AUTO_PRICES,
     CONF_AREA,
     CONF_EFFECT_PRICE,
     CONF_NORTH,
@@ -106,6 +108,11 @@ class NetFeeTracker:
         self.source_stale: bool = False
         self.source_last_report: datetime | None = None
         self.calc = NetFeeCalculator(tariff_from_entry(entry), dt_util.now())
+        self.fuse: str = str(cfg.get(CONF_FUSE, "20"))
+        self.auto_prices: bool = bool(cfg.get(CONF_AUTO_PRICES, True))
+        self._prices_month: str | None = None
+        self.price_source: str | None = None
+        self._sync_prices()
         if self.spot_entity is None and (found := find_nord_pool_entity(hass, self.area)):
             self.spot_entity, self.calc.tariff.spot_excl_vat = found
             self.spot_auto = True
@@ -150,6 +157,7 @@ class NetFeeTracker:
                     self.calc.month.energy_kwh += delta
                     self.calc.add_spot(delta, self.spot_price())
 
+        self._sync_prices()
         self._unsubs.append(
             async_track_state_change_event(self.hass, self.sources, self._on_state_change)
         )
@@ -297,6 +305,28 @@ class NetFeeTracker:
         _LOGGER.debug("Spotpris för %d timmar från tillståndshistorik", len(result))
         return result
 
+    # ---------- Ellevios prislista ----------
+    @callback
+    def _sync_prices(self) -> None:
+        """Sätt månadens priser från den inbyggda prislistan (om automatiska priser)."""
+        month = self.calc.month.month
+        if month == self._prices_month:
+            return
+        self._prices_month = month
+        if not self.auto_prices:
+            return
+        year, mon = map(int, month.split("-"))
+        first = date(year, mon, 1)
+        tariff = self.calc.tariff
+        tariff.fixed_fee = fixed_fee_for(first, self.fuse)
+        tariff.transfer_ore = price_list_for(first).transfer_ore
+        tariff.energy_tax_ore = energy_tax_for(first)
+        self.price_source = price_list_for(first).source
+        _LOGGER.debug(
+            "Priser för %s: %.0f kr/mån, %.2f öre/kWh, skatt %.2f öre",
+            month, tariff.fixed_fee, tariff.transfer_ore, tariff.energy_tax_ore,
+        )
+
     # ---------- elhandlarens månadskostnad (t.ex. Tibber) ----------
     @property
     def has_supplier(self) -> bool:
@@ -426,6 +456,7 @@ class NetFeeTracker:
         if delta > 0:
             self.calc.add_energy(now, delta, self.spot_price())
             self._store.async_delay_save(self._data, SAVE_DELAY)
+        self._sync_prices()
         self._notify()
 
     @callback
@@ -436,6 +467,7 @@ class NetFeeTracker:
     def _on_hour(self, now: datetime) -> None:
         self._check_stale(dt_util.utcnow())
         self.calc.roll(dt_util.as_local(now))
+        self._sync_prices()
         self._store.async_delay_save(self._data, SAVE_DELAY)
         self._notify(force=True)
 

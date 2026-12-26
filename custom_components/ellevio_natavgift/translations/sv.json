@@ -24,7 +24,7 @@
       },
       "prices": {
         "title": "Priser (Ellevio från 1 juni 2026)",
-        "description": "Förifyllt med Ellevios prislista för säkringsabonnemang 16–63 A. Fast avgift och överföringsavgift anges inkl. moms, energiskatten exkl. moms (som Skatteverket anger den).",
+        "description": "Med automatiska priser används Ellevios prislista för säkringsabonnemang 16–63 A (inbyggd i integrationen). Stäng av för att ange egna priser: fast avgift och överföringsavgift inkl. moms, energiskatten exkl. moms.",
         "data": {
           "fixed_fee": "Fast avgift",
           "transfer_ore": "Överföringsavgift",
@@ -32,10 +32,12 @@
           "energy_tax_ore": "Energiskatt exkl. moms",
           "effect_simulation": "Simulera effektavgift (gamla modellen)",
           "effect_price": "Effektpris för simulering",
-          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"
+          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)",
+          "auto_prices": "Följ Ellevios prislista automatiskt"
         },
         "data_description": {
-          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket."
+          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket.",
+          "auto_prices": "Rekommenderas. Fast avgift, överföringsavgift och energiskatt byts automatiskt vid månadsskiftet när nya priser gäller. Fälten nedan används bara om rutan är avslagen."
         }
       }
     },
@@ -71,7 +73,7 @@
       },
       "prices": {
         "title": "Priser (Ellevio från 1 juni 2026)",
-        "description": "Förifyllt med Ellevios prislista för säkringsabonnemang 16–63 A. Fast avgift och överföringsavgift anges inkl. moms, energiskatten exkl. moms (som Skatteverket anger den).",
+        "description": "Med automatiska priser används Ellevios prislista för säkringsabonnemang 16–63 A (inbyggd i integrationen). Stäng av för att ange egna priser: fast avgift och överföringsavgift inkl. moms, energiskatten exkl. moms.",
         "data": {
           "fixed_fee": "Fast avgift",
           "transfer_ore": "Överföringsavgift",
@@ -79,10 +81,12 @@
           "energy_tax_ore": "Energiskatt exkl. moms",
           "effect_simulation": "Simulera effektavgift (gamla modellen)",
           "effect_price": "Effektpris för simulering",
-          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)"
+          "north_tax_deduction": "Reducerad energiskatt i norra Sverige (−9,6 öre/kWh)",
+          "auto_prices": "Följ Ellevios prislista automatiskt"
         },
         "data_description": {
-          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket."
+          "north_tax_deduction": "Gäller vissa kommuner i norra Sverige enligt Skatteverket.",
+          "auto_prices": "Rekommenderas. Fast avgift, överföringsavgift och energiskatt byts automatiskt vid månadsskiftet när nya priser gäller. Fälten nedan används bara om rutan är avslagen."
         }
       }
     },
